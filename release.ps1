@@ -15,6 +15,14 @@ $ErrorActionPreference = "Stop"
 Set-Location $PSScriptRoot
 $utf8 = New-Object System.Text.UTF8Encoding($false)
 
+# Chạy lệnh ngoài (git, gh, gradlew): chỉ coi là lỗi khi mã thoát khác 0,
+# không coi các dòng cảnh báo in ra stderr là lỗi (PowerShell 5.1).
+function Exec([string]$what, [scriptblock]$cmd) {
+    $ErrorActionPreference = "Continue"
+    & $cmd 2>&1 | ForEach-Object { Write-Host $_ }
+    if ($LASTEXITCODE -ne 0) { throw "$what thất bại (mã $LASTEXITCODE)" }
+}
+
 $repo = ((Get-Content gradle.properties) | Where-Object { $_ -match '^ytaf\.repo=' }) -replace '^ytaf\.repo=', ''
 if (-not $repo) { throw "Chưa đặt ytaf.repo trong gradle.properties" }
 
@@ -34,8 +42,7 @@ $g = $g -replace 'versionName = "[^"]+"', "versionName = `"$Version`""
 Write-Host "==> Phiên bản mới: $Version (code $code)"
 
 # 2. Build
-& .\gradlew.bat assembleRelease --console=plain
-if ($LASTEXITCODE -ne 0) { throw "Build thất bại" }
+Exec "Build" { .\gradlew.bat assembleRelease --console=plain -q }
 $tmp = Join-Path $env:TEMP "ytaf-release"
 New-Item -ItemType Directory -Force $tmp | Out-Null
 $apk = Join-Path $tmp "YTAdFree.apk"
@@ -43,12 +50,11 @@ Copy-Item "app\build\outputs\apk\release\app-release.apk" $apk -Force
 
 # 3. Đẩy mã nguồn, tạo Release kèm file APK
 $tag = "v$Version"
-git add -A
-git commit -m "Phát hành $Version" | Out-Null
-git push
+Exec "git add" { git add -A }
+Exec "git commit" { git commit -q -m "Phát hành $Version" }
+Exec "git push" { git push -q }
 if (-not $Notes) { $Notes = "Bản $Version" }
-gh release create $tag $apk --repo $repo --title "YT AdFree $Version" --notes $Notes
-if ($LASTEXITCODE -ne 0) { throw "Tạo release thất bại" }
+Exec "Tạo release" { gh release create $tag $apk --repo $repo --title "YT AdFree $Version" --notes $Notes }
 
 # 4. Cập nhật update.json SAU khi APK đã có trên GitHub
 $info = [ordered]@{
@@ -58,7 +64,7 @@ $info = [ordered]@{
     notes       = $Notes
 }
 [IO.File]::WriteAllText((Join-Path $PSScriptRoot "update.json"), ($info | ConvertTo-Json), $utf8)
-git add update.json
-git commit -m "update.json -> $Version" | Out-Null
-git push
+Exec "git add" { git add update.json }
+Exec "git commit" { git commit -q -m "update.json -> $Version" }
+Exec "git push" { git push -q }
 Write-Host "==> Xong! Điện thoại sẽ thấy bản $Version (tự kiểm tra 6 giờ/lần, hoặc bấm ⏱ > Kiểm tra cập nhật)."

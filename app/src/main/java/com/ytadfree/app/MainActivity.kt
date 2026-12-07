@@ -37,6 +37,7 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
+import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -95,6 +96,21 @@ class MainActivity : ComponentActivity() {
             bottomMargin = dp(72)
         })
         setContentView(root)
+
+        // Android 15 bắt buộc vẽ tràn màn hình -> chừa chỗ cho thanh trạng thái (giờ, pin)
+        // và thanh điều hướng. Khi xem toàn màn hình các thanh bị ẩn nên khoảng chừa = 0.
+        ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
+            val bars = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+            )
+            v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            WindowInsetsCompat.CONSUMED
+        }
+        // Nền đen -> biểu tượng trên thanh trạng thái màu trắng
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = false
+            isAppearanceLightNavigationBars = false
+        }
 
         webView.settings.apply {
             javaScriptEnabled = true
