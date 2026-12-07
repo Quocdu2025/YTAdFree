@@ -1,0 +1,64 @@
+﻿# Phát hành bản app mới lên GitHub. Điện thoại sẽ tự thấy "Có bản mới".
+#
+# Cách dùng (chạy trong thư mục YTAdFree, trên máy tính này):
+#   .\release.ps1 -Notes "Sửa lỗi ..."
+#   .\release.ps1 -Notes "..." -Version 3.0     # tự đặt số phiên bản
+#
+# QUAN TRỌNG: phải build trên máy này (khoá ký ở %USERPROFILE%\.android\debug.keystore).
+# Nếu ký bằng khoá khác, điện thoại sẽ không cài đè được.
+
+param(
+    [string]$Notes = "",
+    [string]$Version = ""
+)
+$ErrorActionPreference = "Stop"
+Set-Location $PSScriptRoot
+$utf8 = New-Object System.Text.UTF8Encoding($false)
+
+$repo = ((Get-Content gradle.properties) | Where-Object { $_ -match '^ytaf\.repo=' }) -replace '^ytaf\.repo=', ''
+if (-not $repo) { throw "Chưa đặt ytaf.repo trong gradle.properties" }
+
+# 1. Tăng số phiên bản
+$gradleFile = Join-Path $PSScriptRoot "app\build.gradle.kts"
+$g = [IO.File]::ReadAllText($gradleFile, $utf8)
+$code = [int]([regex]::Match($g, 'versionCode = (\d+)').Groups[1].Value) + 1
+$oldName = [regex]::Match($g, 'versionName = "([^"]+)"').Groups[1].Value
+if (-not $Version) {
+    $parts = $oldName.Split('.')
+    $parts[$parts.Length - 1] = [string]([int]$parts[$parts.Length - 1] + 1)
+    $Version = $parts -join '.'
+}
+$g = $g -replace 'versionCode = \d+', "versionCode = $code"
+$g = $g -replace 'versionName = "[^"]+"', "versionName = `"$Version`""
+[IO.File]::WriteAllText($gradleFile, $g, $utf8)
+Write-Host "==> Phiên bản mới: $Version (code $code)"
+
+# 2. Build
+& .\gradlew.bat assembleRelease --console=plain
+if ($LASTEXITCODE -ne 0) { throw "Build thất bại" }
+$tmp = Join-Path $env:TEMP "ytaf-release"
+New-Item -ItemType Directory -Force $tmp | Out-Null
+$apk = Join-Path $tmp "YTAdFree.apk"
+Copy-Item "app\build\outputs\apk\release\app-release.apk" $apk -Force
+
+# 3. Đẩy mã nguồn, tạo Release kèm file APK
+$tag = "v$Version"
+git add -A
+git commit -m "Phát hành $Version" | Out-Null
+git push
+if (-not $Notes) { $Notes = "Bản $Version" }
+gh release create $tag $apk --repo $repo --title "YT AdFree $Version" --notes $Notes
+if ($LASTEXITCODE -ne 0) { throw "Tạo release thất bại" }
+
+# 4. Cập nhật update.json SAU khi APK đã có trên GitHub
+$info = [ordered]@{
+    versionCode = $code
+    versionName = $Version
+    apk         = "https://github.com/$repo/releases/download/$tag/YTAdFree.apk"
+    notes       = $Notes
+}
+[IO.File]::WriteAllText((Join-Path $PSScriptRoot "update.json"), ($info | ConvertTo-Json), $utf8)
+git add update.json
+git commit -m "update.json -> $Version" | Out-Null
+git push
+Write-Host "==> Xong! Điện thoại sẽ thấy bản $Version (tự kiểm tra 6 giờ/lần, hoặc bấm ⏱ > Kiểm tra cập nhật)."
