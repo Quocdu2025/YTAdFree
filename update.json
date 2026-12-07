@@ -1,6 +1,6 @@
 {
-  "versionCode": 5,
-  "versionName": "2.3",
-  "apk": "https://github.com/Quocdu2025/YTAdFree/releases/download/v2.3/YTAdFree.apk",
-  "notes": "Thêm tự cập nhật: bộ lọc quảng cáo tự tải mới, bản app mới cài bằng một chạm."
+    "versionCode":  6,
+    "versionName":  "2.4",
+    "apk":  "https://github.com/Quocdu2025/YTAdFree/releases/download/v2.4/YTAdFree.apk",
+    "notes":  "Sửa lỗi trang YouTube đè lên thanh trạng thái (giờ, pin, sóng) trên Android 15."
 }
