@@ -59,6 +59,10 @@ class MainActivity : ComponentActivity() {
     private lateinit var root: FrameLayout
     private lateinit var webView: WebView
     private lateinit var timerButton: TextView
+    private lateinit var voiceButton: TextView
+    private val voice = VoiceSearch(this, ::onVoice)
+    private var voiceDialog: AlertDialog? = null
+    private var resumeAfterVoice = false
     private lateinit var pageScript: String
     private var docStartScriptSupported = false
     private var scriptHandler: androidx.webkit.ScriptHandler? = null
@@ -94,6 +98,12 @@ class MainActivity : ComponentActivity() {
             gravity = Gravity.END or Gravity.BOTTOM
             rightMargin = dp(12)
             bottomMargin = dp(72)
+        })
+        voiceButton = pillButton("🎤", "Tìm bằng giọng nói") { startVoice() }
+        root.addView(voiceButton, FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply {
+            gravity = Gravity.END or Gravity.BOTTOM
+            rightMargin = dp(12)
+            bottomMargin = dp(120)
         })
         setContentView(root)
 
@@ -194,6 +204,7 @@ class MainActivity : ComponentActivity() {
                 root.addView(view, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
                 webView.visibility = View.GONE
                 timerButton.visibility = View.GONE
+                voiceButton.visibility = View.GONE
                 setFullscreenUi(true)
                 requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
             }
@@ -238,6 +249,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         super.onStop()
+        voiceDialog?.cancel() // rời app giữa lúc đang nghe: tắt micro
         // Báo cho trang biết app đang chạy nền: nếu video bị dừng ngoài ý muốn thì phát lại
         webView.evaluateJavascript("window.__ytafBg = true;", null)
         webView.resumeTimers()
@@ -265,8 +277,10 @@ class MainActivity : ComponentActivity() {
 
     // ---------------- Hẹn giờ tắt ----------------
 
-    private fun makeTimerButton() = TextView(this).apply {
-        text = "⏱"
+    private fun makeTimerButton() = pillButton("⏱", "Hẹn giờ tắt") { showTimerDialog() }
+
+    private fun pillButton(label: String, description: String, onTap: () -> Unit) = TextView(this).apply {
+        text = label
         setTextColor(Color.WHITE)
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
         setPadding(dp(14), dp(8), dp(14), dp(8))
@@ -276,8 +290,49 @@ class MainActivity : ComponentActivity() {
             setStroke(dp(1), 0x55FFFFFF)
         }
         elevation = dp(4).toFloat()
-        contentDescription = "Hẹn giờ tắt"
-        setOnClickListener { showTimerDialog() }
+        contentDescription = description
+        setOnClickListener { onTap() }
+    }
+
+    // ---------------- Tìm bằng giọng nói ----------------
+
+    fun startVoice() {
+        if (voiceDialog == null) voice.start()
+    }
+
+    private fun onVoice(e: VoiceSearch.Event) {
+        when (e) {
+            VoiceSearch.Event.Start -> {
+                // Tạm dừng video để micro không nghe nhầm tiếng của nó
+                resumeAfterVoice = PlayerHub.playing
+                if (resumeAfterVoice) PlayerHub.command("pause")
+                voiceDialog = AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+                    .setTitle("🎤 Đang nghe…")
+                    .setMessage("Nói tên video cần tìm")
+                    .setNegativeButton("Huỷ") { d, _ -> d.cancel() }
+                    .setOnCancelListener { voice.cancel(); endVoice(resume = true) }
+                    .show()
+            }
+            is VoiceSearch.Event.Partial -> voiceDialog?.setMessage(e.text)
+            is VoiceSearch.Event.Done -> {
+                endVoice(resume = false)
+                webView.loadUrl(
+                    Uri.parse(HOME + "results").buildUpon()
+                        .appendQueryParameter("search_query", e.text).build().toString()
+                )
+            }
+            is VoiceSearch.Event.Error -> {
+                endVoice(resume = true)
+                Toast.makeText(this, e.text, Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    private fun endVoice(resume: Boolean) {
+        voiceDialog?.dismiss()
+        voiceDialog = null
+        if (resume && resumeAfterVoice) PlayerHub.command("play")
+        resumeAfterVoice = false
     }
 
     private fun showTimerDialog() {
@@ -395,6 +450,7 @@ class MainActivity : ComponentActivity() {
         customView = null
         webView.visibility = View.VISIBLE
         timerButton.visibility = View.VISIBLE
+        voiceButton.visibility = View.VISIBLE
         customViewCallback?.onCustomViewHidden()
         customViewCallback = null
         setFullscreenUi(false)
@@ -428,6 +484,8 @@ class MainActivity : ComponentActivity() {
 
     // Không gọi webView.onPause() để âm thanh tiếp tục khi tắt màn hình
     override fun onDestroy() {
+        voice.cancel()
+        voiceDialog?.dismiss()
         ui.removeCallbacksAndMessages(null)
         PlayerHub.detach(this)
         if (isFinishing) PlaybackService.stop(this)

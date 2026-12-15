@@ -63,6 +63,16 @@
     setTimeout(report, 200);
   };
 
+  // Nút micro của YouTube không chạy được trong WebView -> chuyển cho app nghe
+  window.addEventListener('click', function (e) {
+    var t = e.target;
+    if (!t || !t.closest || !window.YTAF || !YTAF.onVoice) return;
+    if (!t.closest('.icon-microphone_on, .mobile-topbar-header-voice-search-button')) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    YTAF.onVoice();
+  }, true);
+
   // YouTube đôi khi tự dừng khi trang "mất tiêu điểm" -> chặn các sự kiện đó
   ['blur', 'pagehide', 'freeze'].forEach(function (ev) {
     window.addEventListener(ev, function (e) { e.stopImmediatePropagation(); }, true);

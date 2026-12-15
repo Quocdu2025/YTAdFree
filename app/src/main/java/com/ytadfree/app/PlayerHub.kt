@@ -70,5 +70,11 @@ object PlayerHub {
         fun onEnded() {
             main.post { onVideoEnded?.invoke() }
         }
+
+        /** Người dùng bấm nút micro trên trang YouTube. */
+        @JavascriptInterface
+        fun onVoice() {
+            main.post { activityRef?.get()?.startVoice() }
+        }
     }
 }

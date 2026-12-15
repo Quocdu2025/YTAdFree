@@ -18,6 +18,8 @@ Thêm:
   giảm dần, rồi app tự dừng và đóng hẳn. Thời gian còn lại hiện trên nút và thông báo.
 - Nếu máy (Xiaomi, Oppo, Samsung…) vẫn tắt nhạc sau vài phút: bấm ⏱ →
   "Cho phép chạy nền ổn định (tắt tối ưu pin)", và bật "Tự khởi chạy / Không giới hạn pin" cho app.
+- **Tìm bằng giọng nói**: bấm 🎤 (góc dưới bên phải, hoặc nút micro của YouTube cạnh ô tìm) rồi nói tiếng Việt.
+  Lần đầu bấm cho phép dùng micro. Cần máy có app Google (dịch vụ nhận dạng giọng nói của Android).
 - Đăng nhập tài khoản Google bình thường.
 
 ## Cách 1: Build APK bằng GitHub (không cần cài gì)
