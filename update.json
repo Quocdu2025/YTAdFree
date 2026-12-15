@@ -1,6 +1,6 @@
 {
-    "versionCode":  6,
-    "versionName":  "2.4",
-    "apk":  "https://github.com/Quocdu2025/YTAdFree/releases/download/v2.4/YTAdFree.apk",
-    "notes":  "Sửa lỗi trang YouTube đè lên thanh trạng thái (giờ, pin, sóng) trên Android 15."
+    "versionCode":  7,
+    "versionName":  "2.5",
+    "apk":  "https://github.com/Quocdu2025/YTAdFree/releases/download/v2.5/YTAdFree.apk",
+    "notes":  "Thêm tìm kiếm bằng giọng nói: bấm 🎤 ở góc dưới bên phải hoặc nút micro cạnh ô tìm của YouTube rồi nói tiếng Việt. Lần đầu bấm Cho phép dùng micro."
 }
